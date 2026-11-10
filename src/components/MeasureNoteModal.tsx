@@ -15,6 +15,7 @@ import {
   Clock,
   Database,
   Radio,
+  Wand2,
 } from 'lucide-react';
 import { MeasurementRecord, formatFlowValue, formatTimeParts } from '../types/measurement';
 
@@ -104,6 +105,41 @@ export const MeasureNoteModal: React.FC<MeasureNoteModalProps> = ({
     s = s.replace(/[ \t]+\n/g, '\n');
     s = s.replace(/\n[ \t]+/g, '\n');
     return s;
+  };
+
+  const handleFormatPunctuation = () => {
+    triggerHaptic();
+    setNoteText((prev) => {
+      if (!prev) return '';
+      let s = formatSpokenText(prev);
+      s = s.replace(/(^|[.?!]\s+|\n\s*)([a-zàèéìòù])/g, (_, p1, p2) => p1 + p2.toUpperCase());
+      return s;
+    });
+  };
+
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.target.value;
+    let transformed = val;
+    if (/\b(punto\s+e\s+(?:vai\s+)?a\s+capo|punto\s+a\s+capo)\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\b(punto\s+e\s+(?:vai\s+)?a\s+capo|punto\s+a\s+capo)\s*/gi, '.\n');
+    }
+    if (/\b(?:vai\s+a\s+capo|a\s+capo|nuova\s+riga|nuovo\s+paragrafo)\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\b(?:vai\s+a\s+capo|va\s+a\s+capo|andare\s+a\s+capo|a\s+capo|nuova\s+riga|nuovo\s+paragrafo)\s*/gi, '\n');
+    }
+    if (/\bpunto\s+e\s+virgola\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bpunto\s+e\s+virgola\s*/gi, '; ');
+    }
+    if (/\bdue\s+punti\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bdue\s+punti\s*/gi, ': ');
+    }
+    if (/\bpunto\s+interrogativo\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bpunto\s+interrogativo\s*/gi, '? ');
+    }
+    if (/\bpunto\s+esclamativo\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bpunto\s+esclamativo\s*/gi, '! ');
+    }
+    transformed = transformed.replace(/[ \t]+([,.:;?!])/g, '$1');
+    setNoteText(transformed);
   };
 
   // Helper to strip repetitive overlapping speech chunks (at phrase and word level)
@@ -547,7 +583,7 @@ export const MeasureNoteModal: React.FC<MeasureNoteModalProps> = ({
               ref={textareaRef}
               rows={5}
               value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
+              onChange={handleTextareaChange}
               placeholder="Inserisci osservazioni sul campo, note sullo stramazzo, livello acqua o condizioni ambientali..."
               className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-colors resize-y leading-relaxed"
             />
@@ -560,9 +596,9 @@ export const MeasureNoteModal: React.FC<MeasureNoteModalProps> = ({
             )}
           </div>
 
-          {/* Barra inferiore: Cancella testo (a sinistra) e Conteggio caratteri (in basso a destra) */}
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div>
+          {/* Barra inferiore: Cancella testo e Formatta Punti (a sinistra) e Conteggio caratteri (in basso a destra) */}
+          <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+            <div className="flex items-center gap-2">
               {noteText && (
                 <button
                   type="button"
@@ -574,6 +610,18 @@ export const MeasureNoteModal: React.FC<MeasureNoteModalProps> = ({
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Cancella testo</span>
+                </button>
+              )}
+
+              {noteText && /\b(punto|virgola|a\s+capo|nuova\s+riga|due\s+punti)\b/i.test(noteText) && (
+                <button
+                  type="button"
+                  onClick={handleFormatPunctuation}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm animate-in fade-in"
+                  title="Formatta parole 'punto', 'a capo', 'virgola' in vera punteggiatura e vai a capo"
+                >
+                  <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Formatta Punti & A Capo</span>
                 </button>
               )}
             </div>

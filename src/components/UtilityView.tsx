@@ -28,6 +28,7 @@ import {
   Mic,
   MicOff,
   Radio,
+  Wand2,
 } from 'lucide-react';
 import { CalculatorModal } from './CalculatorModal';
 import { BubbleLevelModal } from './BubbleLevelModal';
@@ -432,6 +433,41 @@ export function UtilityView({ initialOpenNote, onClearInitialOpenNote }: Utility
     s = s.replace(/[ \t]+\n/g, '\n');
     s = s.replace(/\n[ \t]+/g, '\n');
     return s;
+  };
+
+  const handleFormatNoteContent = () => {
+    triggerHaptic();
+    setNoteContent((prev) => {
+      if (!prev) return '';
+      let s = formatSpokenText(prev);
+      s = s.replace(/(^|[.?!]\s+|\n\s*)([a-zàèéìòù])/g, (_, p1, p2) => p1 + p2.toUpperCase());
+      return s;
+    });
+  };
+
+  const handleNoteContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.target.value;
+    let transformed = val;
+    if (/\b(punto\s+e\s+(?:vai\s+)?a\s+capo|punto\s+a\s+capo)\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\b(punto\s+e\s+(?:vai\s+)?a\s+capo|punto\s+a\s+capo)\s*/gi, '.\n');
+    }
+    if (/\b(?:vai\s+a\s+capo|a\s+capo|nuova\s+riga|nuovo\s+paragrafo)\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\b(?:vai\s+a\s+capo|va\s+a\s+capo|andare\s+a\s+capo|a\s+capo|nuova\s+riga|nuovo\s+paragrafo)\s*/gi, '\n');
+    }
+    if (/\bpunto\s+e\s+virgola\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bpunto\s+e\s+virgola\s*/gi, '; ');
+    }
+    if (/\bdue\s+punti\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bdue\s+punti\s*/gi, ': ');
+    }
+    if (/\bpunto\s+interrogativo\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bpunto\s+interrogativo\s*/gi, '? ');
+    }
+    if (/\bpunto\s+esclamativo\s*/i.test(transformed)) {
+      transformed = transformed.replace(/\bpunto\s+esclamativo\s*/gi, '! ');
+    }
+    transformed = transformed.replace(/[ \t]+([,.:;?!])/g, '$1');
+    setNoteContent(transformed);
   };
 
   // Helper to remove any overlap when browsers emit cumulative or partially-repeated speech transcripts
@@ -1303,9 +1339,23 @@ export function UtilityView({ initialOpenNote, onClearInitialOpenNote }: Utility
                 rows={4}
                 placeholder="Scrivi o detta qui osservazioni, numeri, misure, dettagli tecnici o anomalie riscontrate..."
                 value={noteContent}
-                onChange={(e) => setNoteContent(e.target.value)}
+                onChange={handleNoteContentChange}
                 className="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 leading-relaxed font-sans"
               />
+
+              {noteContent && /\b(punto|virgola|a\s+capo|nuova\s+riga|due\s+punti)\b/i.test(noteContent) && (
+                <div className="mt-1.5 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleFormatNoteContent}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm animate-in fade-in"
+                    title="Formatta parole 'punto', 'a capo', 'virgola' in vera punteggiatura e vai a capo"
+                  >
+                    <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Formatta Punti & A Capo</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Foto-Allegato Section */}

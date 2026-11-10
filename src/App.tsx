@@ -55,7 +55,7 @@ import {
   subscribeToUserCloudSessions,
   syncLocalAndCloudSessions,
 } from './db/firebaseCloud';
-import { PWAInstallButton, OfflineIndicator, AppUpdateBanner } from './components/PWAInstallButton';
+import { PWAInstallButton, AppUpdateBanner } from './components/PWAInstallButton';
 import { HistoryView } from './components/HistoryView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { AndroidCodeView } from './components/AndroidCodeView';
@@ -1598,8 +1598,6 @@ export default function App() {
           <span className="text-[10px] sm:text-[11px] mt-0.5 whitespace-nowrap">Kotlin APK</span>
         </button>
       </nav>
-
-      <OfflineIndicator />
     </div>
   );
 }
