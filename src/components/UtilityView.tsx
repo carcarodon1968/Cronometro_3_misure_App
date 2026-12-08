@@ -1001,17 +1001,17 @@ export function UtilityView({ initialOpenNote, onClearInitialOpenNote }: Utility
             <span>Calcolatrice</span>
           </button>
 
-          {/* 2. Tasto Livella a Bolla Digitale */}
+          {/* 2. Tasto Livella a Bolla Digitale a 2 Assi */}
           <button
             onClick={() => {
               triggerHaptic();
               setIsBubbleLevelOpen(true);
             }}
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-white border border-slate-700 hover:border-cyan-500/50 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm group shrink-0"
-            title="Livella digitale per pendenze, canalette e stramazzi"
+            title="Livella digitale a 2 assi (X / Y) per pendenze, canalette e stramazzi"
           >
             <Crosshair className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
-            <span>Livella a Bolla</span>
+            <span>Livella 2 Assi</span>
           </button>
 
           {/* 3. Interruttore Torcia Flash LED */}
