@@ -1,7 +1,7 @@
 const fs = require("fs");
 
 const verCode = process.env.VER_CODE || "101";
-const appVer = process.env.APP_VER || "1.0.7";
+const appVer = process.env.APP_VER || "1.0.8";
 
 let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
 gradle = gradle.replace(/versionCode\s+\d+/, "versionCode " + verCode);
@@ -384,7 +384,7 @@ public class MainActivity extends BridgeActivity {
 
     private String extractVersionFromUrl(String rawUrl) {
         try {
-            if (rawUrl == null) return "1.0.7";
+            if (rawUrl == null) return "1.0.8";
             Uri u = Uri.parse(rawUrl);
             String qv = u.getQueryParameter("v");
             if (qv != null && !qv.trim().isEmpty()) {
@@ -395,7 +395,7 @@ public class MainActivity extends BridgeActivity {
                 return m.group(1);
             }
         } catch (Exception ignored) {}
-        return "1.0.7";
+        return "1.0.8";
     }
 
     private boolean isValidApkFile(File f) {
@@ -423,12 +423,14 @@ public class MainActivity extends BridgeActivity {
             public void run() {
                 try {
                     String ver = extractVersionFromUrl(rawUrl);
-                    String pagesDirect = "https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_v." + ver + ".apk";
-                    String pagesLatest = "https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_latest.apk";
+                    String cacheBust = "?t=" + System.currentTimeMillis();
+                    String pagesDirect = "https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_v." + ver + ".apk" + cacheBust;
+                    String pagesLatest = "https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_latest.apk" + cacheBust;
                     String ghRelease = "https://github.com/carcarodon1968/Cronometro_3_misure_App/releases/download/v." + ver + "/Cronometro_3_misure_v." + ver + ".apk";
                     List<String> candidates = new ArrayList<String>();
                     if (rawUrl != null && rawUrl.contains(".apk") && !rawUrl.contains("update.html")) {
-                        candidates.add(rawUrl);
+                        String rawWithBust = rawUrl.contains("?") ? (rawUrl + "&t=" + System.currentTimeMillis()) : (rawUrl + cacheBust);
+                        candidates.add(rawWithBust);
                     }
                     if (!candidates.contains(pagesDirect)) candidates.add(pagesDirect);
                     if (!candidates.contains(pagesLatest)) candidates.add(pagesLatest);
@@ -458,9 +460,12 @@ public class MainActivity extends BridgeActivity {
                             for (int i = 0; i < 10; i++) {
                                 URL url = new URL(currentUrl);
                                 conn = (HttpURLConnection) url.openConnection();
+                                conn.setUseCaches(false);
                                 conn.setInstanceFollowRedirects(false);
                                 conn.setConnectTimeout(20000);
                                 conn.setReadTimeout(30000);
+                                conn.setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate");
+                                conn.setRequestProperty("Pragma", "no-cache");
                                 conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android)");
                                 conn.setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*");
                                 conn.connect();

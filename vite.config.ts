@@ -1,12 +1,23 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
+const pkgJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'));
+const appVersion = pkgJson.version || '1.0.8';
+const buildNumber = Number(process.env.GITHUB_RUN_NUMBER) || 0;
+const buildCommit = (process.env.GITHUB_SHA || 'local').slice(0, 7);
+
 export default defineConfig(() => {
   return {
     base: './',
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+      __BUILD_NUMBER__: JSON.stringify(buildNumber),
+      __BUILD_COMMIT__: JSON.stringify(buildCommit),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -51,7 +62,7 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          ignoreURLParametersMatching: [/^v$/, /^b$/, /^t$/, /^utm_/, /^fbclid$/],
+          ignoreURLParametersMatching: [/^utm_/, /^fbclid$/],
           navigateFallbackDenylist: [/update\.html/i, /\.apk$/i, /version\.json/i],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [

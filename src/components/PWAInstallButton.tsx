@@ -14,14 +14,21 @@ interface VersionManifest {
   githubReleasesUrl?: string;
 }
 
+const BAKED_VERSION =
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.8';
+const BAKED_BUILD_NUMBER =
+  typeof __BUILD_NUMBER__ !== 'undefined' ? Number(__BUILD_NUMBER__) || 0 : 0;
+const BAKED_COMMIT =
+  typeof __BUILD_COMMIT__ !== 'undefined' ? String(__BUILD_COMMIT__) : '';
+
 const REMOTE_VERSION_URL =
   'https://carcarodon1968.github.io/Cronometro_3_misure_App/version.json';
 const GITHUB_RELEASES_API =
   'https://api.github.com/repos/carcarodon1968/Cronometro_3_misure_App/releases';
 const DEFAULT_APK_URL =
-  'https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_v.1.0.7.apk';
+  `https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_v.${BAKED_VERSION}.apk`;
 const DEFAULT_UPDATE_PAGE_URL =
-  'https://carcarodon1968.github.io/Cronometro_3_misure_App/update.html?v=1.0.7';
+  `https://carcarodon1968.github.io/Cronometro_3_misure_App/update.html?v=${BAKED_VERSION}`;
 
 function normalizeVersion(v: string): string {
   return String(v || '')
@@ -143,21 +150,32 @@ export const AppUpdateBanner: React.FC = () => {
       setIsChecking(true);
       const ts = Date.now();
 
-      // 1. Read local bundled version.json
+      // 1. Determine truly installed/baked local version
+      // In the Web App / PWA, ALWAYS use the baked-in compile constants so we don't compare remote version.json against itself!
       let currentLocal: VersionManifest = {
-        version: '1.0.7',
-        buildNumber: 0,
+        version: BAKED_VERSION,
+        buildNumber: BAKED_BUILD_NUMBER,
+        commit: BAKED_COMMIT,
         apkUrl: DEFAULT_APK_URL,
       };
-      try {
-        const localRes = await fetch(`./version.json?t=${ts}`, { cache: 'no-store' });
-        if (localRes.ok) {
-          currentLocal = await localRes.json();
-          setLocalInfo(currentLocal);
+      if (isNativeApk) {
+        try {
+          const localRes = await fetch(`./version.json?t=${ts}`, { cache: 'no-store' });
+          if (localRes.ok) {
+            const bundled = await localRes.json();
+            currentLocal = {
+              ...currentLocal,
+              ...bundled,
+              version: bundled.version || BAKED_VERSION,
+              buildNumber: bundled.buildNumber || BAKED_BUILD_NUMBER,
+              commit: bundled.commit || BAKED_COMMIT,
+            };
+          }
+        } catch {
+          // Fallback to baked constants
         }
-      } catch {
-        // Fallback to default local manifest
       }
+      setLocalInfo(currentLocal);
 
       // 2. Read remote version.json published on GitHub Pages
       let fetchedRemote: VersionManifest | null = null;
@@ -186,7 +204,7 @@ export const AppUpdateBanner: React.FC = () => {
               );
               const highestRelease = sortedReleases[0];
               const tagVersion =
-                normalizeVersion(highestRelease?.tag_name || '') || '1.0.7';
+                normalizeVersion(highestRelease?.tag_name || '') || BAKED_VERSION;
               const apkAsset = Array.isArray(highestRelease?.assets)
                 ? highestRelease.assets.find((a: { name?: string }) =>
                     String(a.name || '').endsWith('.apk')
@@ -214,10 +232,21 @@ export const AppUpdateBanner: React.FC = () => {
         const hasNewerVersion = versionCmp > 0;
         const hasNewerBuild =
           versionCmp === 0 &&
+          fetchedRemote.buildNumber > 0 &&
           currentLocal.buildNumber > 0 &&
           fetchedRemote.buildNumber > currentLocal.buildNumber;
+        const hasNewerCommit =
+          versionCmp === 0 &&
+          Boolean(
+            fetchedRemote.commit &&
+              currentLocal.commit &&
+              currentLocal.commit !== 'local' &&
+              currentLocal.commit !== 'local00' &&
+              fetchedRemote.commit !== 'local00' &&
+              fetchedRemote.commit !== currentLocal.commit
+          );
 
-        if (hasNewerVersion || hasNewerBuild) {
+        if (hasNewerVersion || hasNewerBuild || hasNewerCommit) {
           setUpdateAvailable(true);
           setDismissedBuild(null);
           if (isManual) {
@@ -237,7 +266,7 @@ export const AppUpdateBanner: React.FC = () => {
     } finally {
       setIsChecking(false);
     }
-  }, []);
+  }, [isNativeApk]);
 
   useEffect(() => {
     checkUpdates(false);
@@ -274,14 +303,31 @@ export const AppUpdateBanner: React.FC = () => {
     window.location.reload();
   }, []);
 
+  // Automatically reload Web App/PWA when a new Service Worker takes control
+  useEffect(() => {
+    if (isNativeApk || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return;
+    }
+    let refreshing = false;
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    };
+  }, [isNativeApk]);
+
   const isBrowserUpdateLanding = isBrowserApkUpdateLanding();
   const [browserLandingDismissed, setBrowserLandingDismissed] = useState(false);
 
   const targetVersion = normalizeVersion(
     remoteInfo?.version ||
       (typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search).get('v') || '1.0.7'
-        : '1.0.7')
+        ? new URLSearchParams(window.location.search).get('v') || BAKED_VERSION
+        : BAKED_VERSION)
   );
   const directBinaryApkUrl =
     remoteInfo?.directApkUrl ||
@@ -297,7 +343,7 @@ export const AppUpdateBanner: React.FC = () => {
   // On the Web App (browser or installed PWA), trigger silent auto-update if a newer build is detected
   useEffect(() => {
     if (!isNativeApk && updateAvailable && remoteInfo) {
-      const autoReloadKey = `cronometro3_autoreload_${remoteInfo.version}_${remoteInfo.buildNumber}`;
+      const autoReloadKey = `cronometro3_autoreload_${remoteInfo.version}_${remoteInfo.buildNumber}_${remoteInfo.commit || ''}`;
       try {
         if (!sessionStorage.getItem(autoReloadKey)) {
           sessionStorage.setItem(autoReloadKey, '1');
@@ -390,8 +436,8 @@ export const AppUpdateBanner: React.FC = () => {
 
   const handleStartApkUpdate = () => {
     const updater = getAndroidApkUpdater();
-    const targetVersion = remoteInfo?.version || '1.0.7';
-    const fileName = `Cronometro_3_misure_v.${targetVersion}.apk`;
+    const apkVer = remoteInfo?.version || BAKED_VERSION;
+    const fileName = `Cronometro_3_misure_v.${apkVer}.apk`;
 
     if (updater && typeof updater.downloadAndInstall === 'function') {
       if (isCompletedNative && typeof updater.installPendingApk === 'function') {
