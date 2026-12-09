@@ -15,7 +15,7 @@ interface VersionManifest {
 }
 
 const BAKED_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.8';
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.9';
 const BAKED_BUILD_NUMBER =
   typeof __BUILD_NUMBER__ !== 'undefined' ? Number(__BUILD_NUMBER__) || 0 : 0;
 const BAKED_COMMIT =

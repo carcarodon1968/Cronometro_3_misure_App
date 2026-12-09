@@ -15,9 +15,144 @@ import {
   Smartphone,
 } from 'lucide-react';
 
+declare global {
+  interface Window {
+    AndroidScreenOrientation?: {
+      isAvailable?: () => boolean;
+      isLocked?: () => boolean;
+      lockCurrentOrientation: () => boolean;
+      unlockOrientation: () => boolean;
+    };
+  }
+}
+
 interface BubbleLevelModalProps {
   isOpen: boolean;
   onClose: () => void;
+}
+
+let activeOrientationLock = false;
+let enteredFullscreenForLock = false;
+let pendingOrientationLockPromise: Promise<boolean> | null = null;
+
+export function lockBubbleLevelOrientation(): Promise<boolean> {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (activeOrientationLock && pendingOrientationLockPromise) {
+    return pendingOrientationLockPromise;
+  }
+
+  activeOrientationLock = true;
+
+  const task = (async () => {
+    try {
+      // 1. Native Android APK bridge (instant, no fullscreen needed)
+      if (
+        window.AndroidScreenOrientation &&
+        typeof window.AndroidScreenOrientation.lockCurrentOrientation === 'function'
+      ) {
+        const ok = window.AndroidScreenOrientation.lockCurrentOrientation();
+        if (ok) return true;
+      }
+
+      // 2. Web / PWA Screen Orientation API
+      const orientationApi = window.screen?.orientation as
+        | (ScreenOrientation & {
+            lock?: (orientation: string) => Promise<void>;
+            unlock?: () => void;
+          })
+        | undefined;
+
+      if (!orientationApi || typeof orientationApi.lock !== 'function') {
+        return false;
+      }
+
+      const currentType =
+        orientationApi.type ||
+        (window.innerHeight >= window.innerWidth ? 'portrait-primary' : 'landscape-primary');
+
+      try {
+        await orientationApi.lock(currentType);
+        return true;
+      } catch {
+        // In a regular mobile Android browser tab (not installed PWA), lock() may require fullscreen.
+        // Only attempt fullscreen fallback on touch Android/mobile devices (never desktop, never iOS).
+        const isTouchMobile =
+          typeof navigator !== 'undefined' &&
+          !/iPhone|iPad|iPod/i.test(navigator.userAgent) &&
+          (navigator.maxTouchPoints > 0 ||
+            (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches));
+
+        if (
+          isTouchMobile &&
+          typeof document !== 'undefined' &&
+          !document.fullscreenElement &&
+          typeof document.documentElement?.requestFullscreen === 'function'
+        ) {
+          try {
+            await document.documentElement.requestFullscreen();
+            enteredFullscreenForLock = true;
+            await orientationApi.lock(currentType);
+            return true;
+          } catch {
+            if (enteredFullscreenForLock && document.fullscreenElement) {
+              enteredFullscreenForLock = false;
+              document.exitFullscreen().catch(() => {});
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore unsupported environments
+    }
+    return false;
+  })();
+
+  pendingOrientationLockPromise = task;
+  return task;
+}
+
+export function releaseBubbleLevelOrientation(): void {
+  if (typeof window === 'undefined') return;
+  activeOrientationLock = false;
+  pendingOrientationLockPromise = null;
+
+  try {
+    if (
+      window.AndroidScreenOrientation &&
+      typeof window.AndroidScreenOrientation.unlockOrientation === 'function'
+    ) {
+      window.AndroidScreenOrientation.unlockOrientation();
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const orientationApi = window.screen?.orientation as
+      | (ScreenOrientation & { unlock?: () => void })
+      | undefined;
+    if (orientationApi && typeof orientationApi.unlock === 'function') {
+      orientationApi.unlock();
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    if (
+      enteredFullscreenForLock &&
+      typeof document !== 'undefined' &&
+      document.fullscreenElement &&
+      typeof document.exitFullscreen === 'function'
+    ) {
+      enteredFullscreenForLock = false;
+      document.exitFullscreen().catch(() => {});
+    } else {
+      enteredFullscreenForLock = false;
+    }
+  } catch {
+    enteredFullscreenForLock = false;
+  }
 }
 
 const LEVEL_TOLERANCE_DEG = 0.8;
@@ -44,6 +179,7 @@ export function BubbleLevelModal({ isOpen, onClose }: BubbleLevelModalProps) {
   const [needsIosPermission, setNeedsIosPermission] = useState<boolean>(false);
   const [permissionDenied, setPermissionDenied] = useState<boolean>(false);
   const [isFrozen, setIsFrozen] = useState<boolean>(false);
+  const [rotationLocked, setRotationLocked] = useState<boolean>(false);
 
   const lastHapticRef = useRef<number>(0);
   const smoothedPitchRef = useRef<number | null>(null);
@@ -106,6 +242,27 @@ export function BubbleLevelModal({ isOpen, onClose }: BubbleLevelModalProps) {
       window.removeEventListener('devicemotion', handleMotion);
     };
   }, [applySample]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setRotationLocked(false);
+      releaseBubbleLevelOrientation();
+      return;
+    }
+
+    let active = true;
+    lockBubbleLevelOrientation().then((locked) => {
+      if (active) {
+        setRotationLocked(locked);
+      }
+    });
+
+    return () => {
+      active = false;
+      setRotationLocked(false);
+      releaseBubbleLevelOrientation();
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -275,7 +432,11 @@ export function BubbleLevelModal({ isOpen, onClose }: BubbleLevelModalProps) {
             </div>
             <div>
               <h3 className="text-sm font-bold text-white leading-tight">Livella Digitale a 2 Assi</h3>
-              <p className="text-[11px] text-slate-400">Assi X / Y · Pendenze, stramazzi e planarità</p>
+              <p className="text-[11px] text-slate-400">
+                {rotationLocked
+                  ? 'Assi X / Y · Rotazione schermo bloccata'
+                  : 'Assi X / Y · Pendenze, stramazzi e planarità'}
+              </p>
             </div>
           </div>
 

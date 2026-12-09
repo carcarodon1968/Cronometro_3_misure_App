@@ -31,7 +31,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { CalculatorModal } from './CalculatorModal';
-import { BubbleLevelModal } from './BubbleLevelModal';
+import { BubbleLevelModal, lockBubbleLevelOrientation } from './BubbleLevelModal';
 
 declare global {
   interface Window {
@@ -1005,6 +1005,7 @@ export function UtilityView({ initialOpenNote, onClearInitialOpenNote }: Utility
           <button
             onClick={() => {
               triggerHaptic();
+              void lockBubbleLevelOrientation();
               setIsBubbleLevelOpen(true);
             }}
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-white border border-slate-700 hover:border-cyan-500/50 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm group shrink-0"

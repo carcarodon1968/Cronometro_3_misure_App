@@ -1,7 +1,7 @@
 const fs = require("fs");
 
 const verCode = process.env.VER_CODE || "101";
-const appVer = process.env.APP_VER || "1.0.8";
+const appVer = process.env.APP_VER || "1.0.9";
 
 let gradle = fs.readFileSync("android/app/build.gradle", "utf8");
 gradle = gradle.replace(/versionCode\s+\d+/, "versionCode " + verCode);
@@ -76,6 +76,8 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
@@ -89,6 +91,7 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.Surface;
 import android.view.WindowManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -119,6 +122,7 @@ public class MainActivity extends BridgeActivity {
     private TextView progressText = null;
     private TorchBridge torchBridgeInstance = null;
     private SpeechBridge speechBridgeInstance = null;
+    private ScreenOrientationBridge screenOrientationBridgeInstance = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -156,11 +160,13 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {}
         torchBridgeInstance = new TorchBridge();
         speechBridgeInstance = new SpeechBridge();
+        screenOrientationBridgeInstance = new ScreenOrientationBridge();
         if (getBridge() != null && getBridge().getWebView() != null) {
             WebView webView = getBridge().getWebView();
             webView.addJavascriptInterface(new ApkUpdaterBridge(), "AndroidApkUpdater");
             webView.addJavascriptInterface(torchBridgeInstance, "AndroidTorch");
             webView.addJavascriptInterface(speechBridgeInstance, "AndroidSpeech");
+            webView.addJavascriptInterface(screenOrientationBridgeInstance, "AndroidScreenOrientation");
             webView.setDownloadListener(new DownloadListener() {
                 @Override
                 public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
@@ -236,6 +242,9 @@ public class MainActivity extends BridgeActivity {
             }
             if (speechBridgeInstance != null) {
                 speechBridgeInstance.destroy();
+            }
+            if (screenOrientationBridgeInstance != null && screenOrientationBridgeInstance.isLocked()) {
+                screenOrientationBridgeInstance.unlockOrientation();
             }
         } catch (Exception ignored) {}
         super.onDestroy();
@@ -384,7 +393,7 @@ public class MainActivity extends BridgeActivity {
 
     private String extractVersionFromUrl(String rawUrl) {
         try {
-            if (rawUrl == null) return "1.0.8";
+            if (rawUrl == null) return "1.0.9";
             Uri u = Uri.parse(rawUrl);
             String qv = u.getQueryParameter("v");
             if (qv != null && !qv.trim().isEmpty()) {
@@ -395,7 +404,7 @@ public class MainActivity extends BridgeActivity {
                 return m.group(1);
             }
         } catch (Exception ignored) {}
-        return "1.0.8";
+        return "1.0.9";
     }
 
     private boolean isValidApkFile(File f) {
@@ -886,6 +895,74 @@ public class MainActivity extends BridgeActivity {
                     } catch (Exception ignored) {}
                 }
             });
+        }
+    }
+
+    public class ScreenOrientationBridge {
+        private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        private volatile boolean isLocked = false;
+
+        @JavascriptInterface
+        public boolean isAvailable() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean isLocked() {
+            return isLocked;
+        }
+
+        @JavascriptInterface
+        public boolean lockCurrentOrientation() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (!isLocked) {
+                            previousOrientation = getRequestedOrientation();
+                            isLocked = true;
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2) {
+                            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+                        } else {
+                            int rotation = getWindowManager().getDefaultDisplay().getRotation();
+                            int orientation = getResources().getConfiguration().orientation;
+                            if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                                if (rotation == Surface.ROTATION_0 || rotation == Surface.ROTATION_90) {
+                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                                } else {
+                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+                                }
+                            } else {
+                                if (rotation == Surface.ROTATION_0 || rotation == Surface.ROTATION_270) {
+                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                                } else {
+                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT);
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean unlockOrientation() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (isLocked) {
+                            setRequestedOrientation(previousOrientation);
+                            isLocked = false;
+                        } else {
+                            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        }
+                    } catch (Exception ignored) {}
+                }
+            });
+            return true;
         }
     }
 }

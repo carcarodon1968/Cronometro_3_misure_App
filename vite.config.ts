@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 const pkgJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'));
-const appVersion = pkgJson.version || '1.0.8';
+const appVersion = pkgJson.version || '1.0.9';
 const buildNumber = Number(process.env.GITHUB_RUN_NUMBER) || 0;
 const buildCommit = (process.env.GITHUB_SHA || 'local').slice(0, 7);
 

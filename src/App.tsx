@@ -926,7 +926,7 @@ export default function App() {
         >
           <span>Cronometro 3 misure</span>
           <span className="text-xs font-mono-tabular font-semibold text-orange-400/90">
-            v.{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.8'}
+            v.{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.9'}
           </span>
         </a>
 

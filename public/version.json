@@ -1,11 +1,11 @@
 {
-  "version": "1.0.8",
-  "buildNumber": 2,
+  "version": "1.0.9",
+  "buildNumber": 3,
   "commit": "local00",
-  "builtAt": "2026-12-09T15:37:00.000Z",
-  "apkUrl": "https://carcarodon1968.github.io/Cronometro_3_misure_App/update.html?v=1.0.8&b=2",
-  "directApkUrl": "https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_v.1.0.8.apk",
-  "githubApkUrl": "https://github.com/carcarodon1968/Cronometro_3_misure_App/releases/download/v.1.0.8/Cronometro_3_misure_v.1.0.8.apk",
-  "releasesPageUrl": "https://carcarodon1968.github.io/Cronometro_3_misure_App/update.html?v=1.0.8&b=2",
-  "githubReleasesUrl": "https://github.com/carcarodon1968/Cronometro_3_misure_App/releases/tag/v.1.0.8"
+  "builtAt": "2026-12-09T17:14:00.000Z",
+  "apkUrl": "https://carcarodon1968.github.io/Cronometro_3_misure_App/update.html?v=1.0.9&b=3",
+  "directApkUrl": "https://carcarodon1968.github.io/Cronometro_3_misure_App/Cronometro_3_misure_v.1.0.9.apk",
+  "githubApkUrl": "https://github.com/carcarodon1968/Cronometro_3_misure_App/releases/download/v.1.0.9/Cronometro_3_misure_v.1.0.9.apk",
+  "releasesPageUrl": "https://carcarodon1968.github.io/Cronometro_3_misure_App/update.html?v=1.0.9&b=3",
+  "githubReleasesUrl": "https://github.com/carcarodon1968/Cronometro_3_misure_App/releases/tag/v.1.0.9"
 }
